@@ -35,14 +35,16 @@ Deposition:
 Returns (; A, B, width, N_coll, N_part, N_wn): depositing partons of each nucleus, parton width, number of binary
 parton collisions, number of depositing partons, and number of wounded nucleons.
 """
-function event_fluct(b; S = S_NPDF, wfun = wx, s0 = s0_cal, pdamp = P_DAMP, νc = nu, sval = s,
-                     whole = false, posA = nothing, posB = nothing)
+function event_fluct(
+        b; S = S_NPDF, wfun = wx, s0 = s0_cal, pdamp = P_DAMP, νc = nu, sval = s,
+        whole = false, posA = nothing, posB = nothing
+    )
     momA, flA, typA = build_nucleus(S)
     momB, flB, typB = build_nucleus(S)
     pA = posA === nothing ? spatial_construction(typA, R_p, R_n, a, d_min) : posA
     pB = posB === nothing ? spatial_construction(typB, R_p, R_n, a, d_min) : posB
-    PA = distribute_partons(momA, flA, [(q[1] - b/2, q[2]) for q in pA], wfun)
-    PB = distribute_partons(momB, flB, [(q[1] + b/2, q[2]) for q in pB], wfun)
+    PA = distribute_partons(momA, flA, [(q[1] - b / 2, q[2]) for q in pA], wfun)
+    PB = distribute_partons(momB, flB, [(q[1] + b / 2, q[2]) for q in pB], wfun)
     wA, wB, Nc = collide(PA, PB, νc, sval; s0 = s0, pdamp = pdamp)
 
     # wounded nucleons: at least one colliding parton
@@ -75,9 +77,9 @@ end
 # =============================================================================
 #  INELASTIC CROSS SECTIONS AND THE s0 CALIBRATION
 # =============================================================================
-const B_MAX_PP        = 5.0      # fm — p+p overlap negligible beyond this
+const B_MAX_PP = 5.0      # fm — p+p overlap negligible beyond this
 const SIGMA_PBPB_DATA = 767.0    # fm² — ALICE hadronic σ^PbPb at √s_NN = 5.02 TeV (7.67 ± 0.25 b)
-const SIGMA_PBPB_ERR  = 25.0     # fm²
+const SIGMA_PBPB_ERR = 25.0     # fm²
 
 """
     pp_configs(S, n_cfg, wfun; seed = 777) -> Vector of (PA, PB)
@@ -92,9 +94,11 @@ function pp_configs(S, n_cfg, wfun; seed = 777)
         Random.seed!(seed + ev)
         mA, fA = build_nucleon(S)
         mB, fB = build_nucleon(S)
-        b = B_MAX_PP*sqrt(rand())
-        cfgs[ev] = (distribute_partons([mA], [fA], [(-b/2, 0.0, 0.0)], wfun),
-                    distribute_partons([mB], [fB], [( b/2, 0.0, 0.0)], wfun))
+        b = B_MAX_PP * sqrt(rand())
+        cfgs[ev] = (
+            distribute_partons([mA], [fA], [(-b / 2, 0.0, 0.0)], wfun),
+            distribute_partons([mB], [fB], [(b / 2, 0.0, 0.0)], wfun),
+        )
     end
     Random.seed!()
     return cfgs
@@ -116,7 +120,7 @@ function sigma_pp_cfgs(cfgs, s0, nu_c; sval = s, nf = 4, cutoff_sigma = 8.0, pda
         PA, PB = cfgs[ev]
         P[ev] = 1 - exp(-opacity_pp(PA, PB, ν, sv, nf, s0, cutoff_sigma, pd))
     end
-    return π*B_MAX_PP^2*mean(P), π*B_MAX_PP^2*std(P)/sqrt(length(P))
+    return π * B_MAX_PP^2 * mean(P), π * B_MAX_PP^2 * std(P) / sqrt(length(P))
 end
 
 """
@@ -127,16 +131,18 @@ The damping scale s0* that reproduces σ_inel^pp = target at energy sval. σ_ine
 found by bisection in ln s0 on [lo, hi] over one fixed set of n_cfg configurations. Baseline result:
 s0* = 6.28 GeV² at 5 TeV (target 6.7 fm²), 3.19 GeV² at 200 GeV (target 4.2 fm²).
 """
-function calibrate_s0(wfun, nu_c; S = S_PDF, sval = s, target = SIGMA_PP_TARGET, n_cfg = 50_000,
-                      lo = 0.5, hi = 120.0, iters = 20, pdamp = P_DAMP)
+function calibrate_s0(
+        wfun, nu_c; S = S_PDF, sval = s, target = SIGMA_PP_TARGET, n_cfg = 50_000,
+        lo = 0.5, hi = 120.0, iters = 20, pdamp = P_DAMP
+    )
     cfgs = pp_configs(S, n_cfg, wfun)
     l, h = log(lo), log(hi)
     for _ in 1:iters
-        mid = (l + h)/2
+        mid = (l + h) / 2
         sigma_pp_cfgs(cfgs, exp(mid), nu_c; sval = sval, pdamp = pdamp)[1] > target ? (l = mid) : (h = mid)
     end
-    s0s = exp((l + h)/2)
-    (s0s < 1.01lo || s0s > 0.99hi) && @warn "s0* = $(round(s0s, digits=2)) GeV² sits at the bisection bracket [$lo, $hi]; widen it"
+    s0s = exp((l + h) / 2)
+    (s0s < 1.01lo || s0s > 0.99hi) && @warn "s0* = $(round(s0s, digits = 2)) GeV² sits at the bisection bracket [$lo, $hi]; widen it"
     σ, err = sigma_pp_cfgs(cfgs, s0s, nu_c; sval = sval, pdamp = pdamp)
     return s0s, σ, err
 end
@@ -147,7 +153,7 @@ end
 σ_inel^pp from fresh (unseeded) configurations, no bisection.
 """
 sigma_pp_inel(n_events, wfun; S = S_PDF, s0 = s0_cal, nu_c = nu, sval = s, pdamp = P_DAMP) =
-    sigma_pp_cfgs(pp_configs(S, n_events, wfun; seed = rand(1:10^8)), s0, nu_c; sval = sval, pdamp = pdamp)
+    sigma_pp_cfgs(pp_configs(S, n_events, wfun; seed = rand(1:(10^8))), s0, nu_c; sval = sval, pdamp = pdamp)
 
 """
     sigma_AA_inel(n_trials, wfun; S = S_NPDF, s0 = s0_cal, nu_c = nu, sval = s, b_max = 20.0, pdamp = P_DAMP)
@@ -165,7 +171,7 @@ function sigma_AA_inel(n_trials, wfun; S = S_NPDF, s0 = s0_cal, nu_c = nu, sval 
         hits[t] = any_collision(PA, PB, nu_c, sval; s0 = s0, pdamp = pdamp)
     end
     pf = mean(hits)
-    return π*b_max^2*pf, π*b_max^2*sqrt(pf*(1-pf)/n_trials)
+    return π * b_max^2 * pf, π * b_max^2 * sqrt(pf * (1 - pf) / n_trials)
 end
 
 
@@ -182,7 +188,7 @@ Example: energy_setup(200.0; target = SIGMA_PP_200) gives s0 ≈ 3.19 GeV².
 """
 function energy_setup(sqrt_s; target, w = W_NUC, ν = nu, n_cfg = 20_000)
     sv = sqrt_s^2
-    S  = npdf_samplers(sv)
+    S = npdf_samplers(sv)
     Sp = pdf_samplers(sv)
     Random.seed!(2026)
     xs = reduce(vcat, first(build_nucleon(S)) for _ in 1:10_000)
@@ -206,12 +212,12 @@ hole area fraction and N_coll per event. ecc[ib, e, kn] feeds eps2_rows(ecc, kn)
 """
 function sweep_ecc(evfn, Bs, N; ns = (2, 3, 4, 5), p_mean = 0)
     jobs = [(ib, e) for ib in eachindex(Bs) for e in 1:N]
-    ecc  = fill(NaN, length(Bs), N, length(ns)); H = fill(NaN, length(Bs), N)
-    Nc   = zeros(Int, length(Bs), N)
+    ecc = fill(NaN, length(Bs), N, length(ns)); H = fill(NaN, length(Bs), N)
+    Nc = zeros(Int, length(Bs), N)
     Threads.@threads for j in eachindex(jobs)
         ib, e = jobs[j]
         ev = ev_retry(evfn, Bs[ib]); Nc[ib, e] = ev.N_coll
-        T  = model_TR(ev, X, Y; p_mean = p_mean)
+        T = model_TR(ev, X, Y; p_mean = p_mean)
         ε, _, _, _ = grid_ecc(T, XV, YV; ns = ns)
         ecc[ib, e, :] .= ε; H[ib, e] = hole_area_fraction(T)
     end

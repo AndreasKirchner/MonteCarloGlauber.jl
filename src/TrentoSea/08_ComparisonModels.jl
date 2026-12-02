@@ -23,9 +23,9 @@ using Distributions: Gamma
 const SIGMA_NN = 6.7     # fm² — σ_inel^NN at 5 TeV (4.2 fm² at 200 GeV)
 
 # ---- parameter sets ----
-const NL     = (w = W_NUC, k = 1.19)                               # nucleon-level, paper
+const NL = (w = W_NUC, k = 1.19)                               # nucleon-level, paper
 const NL_PUB = (w = 0.956, k = 1.19, d_min = 1.27)                 # nucleon-level, published
-const FC     = (n_c = 5, W = W_NUC, v = nu, σ_fluct = 0.93)        # fixed-constituent, paper
+const FC = (n_c = 5, W = W_NUC, v = nu, σ_fluct = 0.93)        # fixed-constituent, paper
 const FC_PUB = (n_c = 5, W = 0.92, v = 0.43, σ_fluct = 0.93, d_min = 0.81)   # fixed-constituent, published
 
 
@@ -41,8 +41,9 @@ Radius from r² ρ_WS(r) by rejection sampling (as in ws_draw, radius only).
 function ws_radius(R, a; rmax = R + 10a)
     while true
         r = rmax * rand()
-        rand() < (r/rmax)^2 / (1 + exp((r - R)/a)) && return r
+        rand() < (r / rmax)^2 / (1 + exp((r - R) / a)) && return r
     end
+    return
 end
 
 const MAX_ANGLE_TRIES = 1000
@@ -55,13 +56,13 @@ sorted, each given an isotropic direction redrawn (up to MAX_ANGLE_TRIES) until 
 nucleon already placed; recentered, transverse (x, y) returned.
 """
 function trento_positions(nA, R, a, d_min)
-    pos = NTuple{3,Float64}[]
+    pos = NTuple{3, Float64}[]
     sizehint!(pos, nA)
     for r in sort!([ws_radius(R, a) for _ in 1:nA])
         xyz = (0.0, 0.0, 0.0)
         for _ in 1:MAX_ANGLE_TRIES
             cθ = 2rand() - 1; sθ = sqrt(1 - cθ^2); φ = 2π * rand()
-            xyz = (r*sθ*cos(φ), r*sθ*sin(φ), r*cθ)
+            xyz = (r * sθ * cos(φ), r * sθ * sin(φ), r * cθ)
             all(dist(xyz, q) >= d_min for q in pos) && break
         end
         push!(pos, xyz)
@@ -94,7 +95,7 @@ end
 """
 function sigma_gg_gaussian(σNN, w)
     target = σNN / (4π * w^2)
-    lo, hi = 1e-8, 1e4
+    lo, hi = 1.0e-8, 1.0e4
     for _ in 1:200
         mid = sqrt(lo * hi)
         Ein(mid) < target ? (lo = mid) : (hi = mid)
@@ -121,7 +122,7 @@ function collide_gaussian(xyA, xyB, σgg, w)
     return wA, wB, Nc
 end
 
-const SIGMA_GG_NL     = sigma_gg_gaussian(SIGMA_NN, NL.w)
+const SIGMA_GG_NL = sigma_gg_gaussian(SIGMA_NN, NL.w)
 const SIGMA_GG_NL_PUB = sigma_gg_gaussian(SIGMA_NN, NL_PUB.w)
 
 """
@@ -134,12 +135,14 @@ trento_positions(A, R_p, a, NL_PUB.d_min) for TRENTo's own nuclei.
 function event_nucleon_level(b; w = NL.w, k = NL.k, σgg = SIGMA_GG_NL, posA = nothing, posB = nothing)
     pA = posA === nothing ? fixed_nucleus() : posA
     pB = posB === nothing ? fixed_nucleus() : posB
-    xyA = [(q[1] - b/2, q[2]) for q in pA]
-    xyB = [(q[1] + b/2, q[2]) for q in pB]
+    xyA = [(q[1] - b / 2, q[2]) for q in pA]
+    xyB = [(q[1] + b / 2, q[2]) for q in pB]
     wA, wB, Nc = collide_gaussian(xyA, xyB, σgg, w)
     γ = Gamma(k, 1 / k)
-    return (; A = [(q[1], q[2], rand(γ)) for q in xyA[wA]], B = [(q[1], q[2], rand(γ)) for q in xyB[wB]],
-              width = w, N_coll = Nc, N_part = count(wA) + count(wB))
+    return (;
+        A = [(q[1], q[2], rand(γ)) for q in xyA[wA]], B = [(q[1], q[2], rand(γ)) for q in xyB[wB]],
+        width = w, N_coll = Nc, N_part = count(wA) + count(wB),
+    )
 end
 
 
@@ -177,12 +180,14 @@ by bisection in log σ_gg.
 """
 function sigma_gg_constituents(σNN, P; npairs = 200_000, seed = 2026)
     rng = Xoshiro(seed); bmax = 6 * P.W
-    T = [begin
+    T = [
+        begin
             bb = bmax * sqrt(rand(rng))
-            Tpp_constituents(constituents(-bb/2, 0.0, P; rng), constituents(bb/2, 0.0, P; rng), P)
-         end for _ in 1:npairs]
+            Tpp_constituents(constituents(-bb / 2, 0.0, P; rng), constituents(bb / 2, 0.0, P; rng), P)
+        end for _ in 1:npairs
+    ]
     σ(g) = π * bmax^2 * mean(x -> -expm1(-g * x), T)
-    lo, hi = 1e-6, 1e6
+    lo, hi = 1.0e-6, 1.0e6
     σ(hi) < σNN && error("σ_gg bracket too small for σ_NN = $σNN fm²")
     for _ in 1:200
         mid = sqrt(lo * hi)
@@ -209,7 +214,7 @@ function collide_constituents(cenA, cenB, cA, cB, σgg, P)
     return wA, wB, Nc
 end
 
-const SIGMA_GG_FC     = sigma_gg_constituents(SIGMA_NN, FC)       # ≈ 515 fm² at 5 TeV
+const SIGMA_GG_FC = sigma_gg_constituents(SIGMA_NN, FC)       # ≈ 515 fm² at 5 TeV
 const SIGMA_GG_FC_PUB = sigma_gg_constituents(SIGMA_NN, FC_PUB)
 
 """
@@ -222,14 +227,16 @@ trento_positions(A, R_p, a, FC_PUB.d_min) with P = FC_PUB, σgg = SIGMA_GG_FC_PU
 function event_fixed_constituent(b; P = FC, σgg = SIGMA_GG_FC, posA = nothing, posB = nothing)
     pA = posA === nothing ? fixed_nucleus() : posA
     pB = posB === nothing ? fixed_nucleus() : posB
-    xyA = [(q[1] - b/2, q[2]) for q in pA]
-    xyB = [(q[1] + b/2, q[2]) for q in pB]
+    xyA = [(q[1] - b / 2, q[2]) for q in pA]
+    xyB = [(q[1] + b / 2, q[2]) for q in pB]
     cA = [constituents(q[1], q[2], P) for q in xyA]
     cB = [constituents(q[1], q[2], P) for q in xyB]
     wA, wB, Nc = collide_constituents(xyA, xyB, cA, cB, σgg, P)
     k = 1 / (P.n_c * P.σ_fluct^2)
     γ = Gamma(k, 1 / k)
-    return (; A = [(c[1], c[2], rand(γ) / P.n_c) for i in findall(wA) for c in cA[i]],
-              B = [(c[1], c[2], rand(γ) / P.n_c) for i in findall(wB) for c in cB[i]],
-              width = P.v, N_coll = Nc, N_part = count(wA) + count(wB))
+    return (;
+        A = [(c[1], c[2], rand(γ) / P.n_c) for i in findall(wA) for c in cA[i]],
+        B = [(c[1], c[2], rand(γ) / P.n_c) for i in findall(wB) for c in cB[i]],
+        width = P.v, N_coll = Nc, N_part = count(wA) + count(wB),
+    )
 end

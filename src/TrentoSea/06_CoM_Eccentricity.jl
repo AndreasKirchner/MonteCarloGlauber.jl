@@ -62,7 +62,7 @@ function grid_ecc(T, Xv, Yv; ns = (2, 3))
         r = hypot(dxp, dyp); φ = atan(dyp, dxp)
         for (m, n) in enumerate(ns)
             wgt = t * r^n
-            Q0[m] += wgt; Qx[m] += wgt*cos(n*φ); Qy[m] += wgt*sin(n*φ)
+            Q0[m] += wgt; Qx[m] += wgt * cos(n * φ); Qy[m] += wgt * sin(n * φ)
         end
     end
     ε = [hypot(Qx[m], Qy[m]) / Q0[m] for m in eachindex(ns)]
@@ -106,9 +106,9 @@ function hole_area_fraction(T; edge = 0.05, floor_ = 0.02)
     nsup = 0; nhole = 0
     for iy in axes(T, 2)
         col = @view T[:, iy]
-        idx = findall(>(edge*m), col); isempty(idx) && continue
+        idx = findall(>(edge * m), col); isempty(idx) && continue
         seg = @view col[first(idx):last(idx)]
-        nsup += length(seg); nhole += count(<(floor_*m), seg)
+        nsup += length(seg); nhole += count(<(floor_ * m), seg)
     end
     return nsup > 0 ? nhole / nsup : NaN
 end
@@ -118,16 +118,18 @@ end
 #  ALIGNED FLUCTUATION POWER SPECTRUM
 #    ±15 fm grid, so wide nucleon-level profiles vanish at the FFT boundary; radial bins Δk = 2π/L up to 3/ν.
 # =============================================================================
-const X6     = -15.0:0.03:15.0
-const X6V    = collect(X6)
-const NX6    = length(X6)
-const DX6    = step(X6)
-const DK6    = 2π / (NX6 * DX6)
-const KMAX6  = 3.0 / nu
-const NKB6   = floor(Int, KMAX6 / DK6)
-const K6     = collect(DK6 .* (1:NKB6))                       # bin centers k (fm⁻¹)
-const KBIN6  = [(j = round(Int, hypot(kx, ky) / DK6); 1 <= j <= NKB6 ? j : 0)
-                for kx in 2π .* fftfreq(NX6, 1 / DX6), ky in 2π .* fftfreq(NX6, 1 / DX6)]
+const X6 = -15.0:0.03:15.0
+const X6V = collect(X6)
+const NX6 = length(X6)
+const DX6 = step(X6)
+const DK6 = 2π / (NX6 * DX6)
+const KMAX6 = 3.0 / nu
+const NKB6 = floor(Int, KMAX6 / DK6)
+const K6 = collect(DK6 .* (1:NKB6))                       # bin centers k (fm⁻¹)
+const KBIN6 = [
+    (j = round(Int, hypot(kx, ky) / DK6); 1 <= j <= NKB6 ? j : 0)
+        for kx in 2π .* fftfreq(NX6, 1 / DX6), ky in 2π .* fftfreq(NX6, 1 / DX6)
+]
 const NMODE6 = [count(==(j), KBIN6) for j in 1:NKB6]          # Fourier modes per radial bin
 
 """
@@ -136,7 +138,7 @@ const NMODE6 = [count(==(j), KBIN6) for j in 1:NKB6]          # Fourier modes pe
 Recenter sources (x, y, x_k, …) on (xc, yc) and rotate by −Ψ (c = cos Ψ, sn = sin Ψ):
 x′ = c (x − x_c) + sn (y − y_c),  y′ = −sn (x − x_c) + c (y − y_c).
 """
-rotate_blobs(bl, xc, yc, c, sn) = [(c*(q[1] - xc) + sn*(q[2] - yc), -sn*(q[1] - xc) + c*(q[2] - yc), q[3]) for q in bl]
+rotate_blobs(bl, xc, yc, c, sn) = [(c * (q[1] - xc) + sn * (q[2] - yc), -sn * (q[1] - xc) + c * (q[2] - yc), q[3]) for q in bl]
 
 """
     aligned_TR6(ev; p_mean = 0)

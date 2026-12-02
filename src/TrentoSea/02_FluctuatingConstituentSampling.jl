@@ -27,17 +27,17 @@ with negative density values clipped to 0. Each call draws u ~ U(0, 1) and retur
 function build_sampler(xgrid, Q, density)
     cdf = zeros(length(xgrid))
     for i in 2:length(xgrid)
-        dx = xgrid[i] - xgrid[i-1]
-        trap_slice = 0.5 * (max(density(xgrid[i], Q), 0.0) + max(density(xgrid[i-1], Q), 0.0)) * dx
-        cdf[i] = cdf[i-1] + trap_slice
+        dx = xgrid[i] - xgrid[i - 1]
+        trap_slice = 0.5 * (max(density(xgrid[i], Q), 0.0) + max(density(xgrid[i - 1], Q), 0.0)) * dx
+        cdf[i] = cdf[i - 1] + trap_slice
     end
     cdf ./= cdf[end]
 
     return function ()
         u = rand()
         i = clamp(searchsortedfirst(cdf, u), 2, length(xgrid))
-        t = (u - cdf[i-1]) / (cdf[i] - cdf[i-1] + eps())   # eps() avoids 0/0 where the density vanishes
-        return xgrid[i-1] + t * (xgrid[i] - xgrid[i-1])
+        t = (u - cdf[i - 1]) / (cdf[i] - cdf[i - 1] + eps())   # eps() avoids 0/0 where the density vanishes
+        return xgrid[i - 1] + t * (xgrid[i] - xgrid[i - 1])
     end
 end
 
@@ -50,8 +50,8 @@ For valence quarks N_{u_v} ≈ 2 and N_{d_v} ≈ 1.
 function number_integral(xgrid, Q, density)
     Norm_factor = 0.0
     for i in 2:length(xgrid)
-        dx = xgrid[i] - xgrid[i-1]
-        Norm_factor += 0.5 * (max(density(xgrid[i], Q), 0.0) + max(density(xgrid[i-1], Q), 0.0)) * dx
+        dx = xgrid[i] - xgrid[i - 1]
+        Norm_factor += 0.5 * (max(density(xgrid[i], Q), 0.0) + max(density(xgrid[i - 1], Q), 0.0)) * dx
     end
     return Norm_factor
 end
@@ -64,7 +64,7 @@ Momentum carried by one species, ∫_{x_min}^1 x f_i(x, Q) dx (trapezoid rule, n
 function momentum_integral(xg, Q, density)
     M = 0.0
     for i in 2:length(xg)
-        M += 0.5 * (xg[i]*max(density(xg[i], Q), 0.0) + xg[i-1]*max(density(xg[i-1], Q), 0.0)) * (xg[i] - xg[i-1])
+        M += 0.5 * (xg[i] * max(density(xg[i], Q), 0.0) + xg[i - 1] * max(density(xg[i - 1], Q), 0.0)) * (xg[i] - xg[i - 1])
     end
     return M
 end
@@ -107,7 +107,7 @@ end
 # =============================================================================
 
 # stopping target T per sampler set, keyed by its u_v sampler (filled by sampler_set)
-MOM_TARGET = IdDict{Any,Float64}()
+MOM_TARGET = IdDict{Any, Float64}()
 
 """
     sampler_set(xg, uv, dv, g, seaf) -> NamedTuple (u_val, d_val, gluons, sea, w_i)
@@ -117,13 +117,17 @@ each sea species, and the species weights λ_i = N_i / Σ_j N_j for (g, ū, d̄,
 target T = total_momentum(...) in `MOM_TARGET`.
 """
 function sampler_set(xg, uv, dv, g, seaf)
-    Ns = (number_integral(xg, Q, g),
-          (number_integral(xg, Q, (x, Q) -> seaf(x, Q, id)) for id in sea_quarks_ids)...)
-    S = (u_val  = build_sampler(xg, Q, uv),
-         d_val  = build_sampler(xg, Q, dv),
-         gluons = build_sampler(xg, Q, g),
-         sea    = Dict(id => build_sampler(xg, Q, (x, Q) -> seaf(x, Q, id)) for id in sea_quarks_ids),
-         w_i    = Ns ./ sum(Ns))
+    Ns = (
+        number_integral(xg, Q, g),
+        (number_integral(xg, Q, (x, Q) -> seaf(x, Q, id)) for id in sea_quarks_ids)...,
+    )
+    S = (
+        u_val = build_sampler(xg, Q, uv),
+        d_val = build_sampler(xg, Q, dv),
+        gluons = build_sampler(xg, Q, g),
+        sea = Dict(id => build_sampler(xg, Q, (x, Q) -> seaf(x, Q, id)) for id in sea_quarks_ids),
+        w_i = Ns ./ sum(Ns),
+    )
     MOM_TARGET[S.u_val] = total_momentum(xg, Q, uv, dv, g, seaf)
     return S
 end
@@ -179,7 +183,7 @@ function draw_nucleon(u_val, d_val, gluons, sea, w_i, sea_for_sampling_ids; targ
         tot = sum(xs)
     end
     if closest && nlast > 0
-        tdrop = tot - sum(@view xs[end-nlast+1:end])
+        tdrop = tot - sum(@view xs[(end - nlast + 1):end])
         if abs(tdrop - target) < abs(tot - target)
             resize!(xs, length(xs) - nlast); resize!(fl, length(fl) - nlast); tot = tdrop
         end
@@ -202,8 +206,10 @@ The two rules differ negligibly: recalibrating to σ_inel^pp gives s0 = 6.28 vs 
 """
 function build_nucleon(u_val, d_val, gluons, sea, w_i, sea_for_sampling_ids; closest = STOP_CLOSEST)
     target = closest ? get(MOM_TARGET, u_val, 1.0) : 1.0
-    xs, fl, tot = draw_nucleon(u_val, d_val, gluons, sea, w_i, sea_for_sampling_ids;
-                               target = target, closest = closest)
+    xs, fl, tot = draw_nucleon(
+        u_val, d_val, gluons, sea, w_i, sea_for_sampling_ids;
+        target = target, closest = closest
+    )
     return xs ./ tot, fl
 end
 
@@ -215,7 +221,7 @@ build_nucleon(S; closest = STOP_CLOSEST) =
 #  DEFAULT SAMPLER SETS AT √s = 5 TeV
 # =============================================================================
 S_NPDF = nothing     # EPPS21, bound protons   — built by TrentoSea.init!()
-S_PDF  = nothing     # CT18ANLO, free protons  — built by TrentoSea.init!()
+S_PDF = nothing     # CT18ANLO, free protons  — built by TrentoSea.init!()
 
 build_nucleon(::Nothing; kwargs...) =
     error("T_RENTo-Sea is not initialized: call TrentoSea.init!(pdf_path = \"/path/to/LHAPDF_sets\") first")

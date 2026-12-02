@@ -21,7 +21,7 @@ Proton → neutron by isospin symmetry: u ↔ d and ū ↔ d̄; all other flavor
 """
 function isospin_flip(flavors)
     swap(fl) = fl == :u ? :d : fl == :d ? :u :
-               fl == :ubar ? :dbar : fl == :dbar ? :ubar : fl
+        fl == :ubar ? :dbar : fl == :dbar ? :ubar : fl
     return Symbol[swap(fl) for fl in flavors]
 end
 
@@ -33,14 +33,14 @@ drawn the same way and isospin-flipped. Each nucleon's momentum fractions sum to
 `nucleon_type[t]` is :p or :n.
 """
 function build_nucleus(S)
-    nucleus_mom   = Vector{Vector{Float64}}()
+    nucleus_mom = Vector{Vector{Float64}}()
     nucleus_flavs = Vector{Vector{Symbol}}()
-    nucleon_type  = Symbol[]
-    for k = 1:Z
+    nucleon_type = Symbol[]
+    for k in 1:Z
         m, f = build_nucleon(S)
         push!(nucleus_mom, m); push!(nucleus_flavs, f); push!(nucleon_type, :p)
     end
-    for k = 1:N
+    for k in 1:N
         m, f = build_nucleon(S)
         push!(nucleus_mom, m); push!(nucleus_flavs, isospin_flip(f)); push!(nucleon_type, :n)
     end
@@ -53,7 +53,7 @@ end
 # =============================================================================
 
 """    dist(p1, p2)  — 3D distance between two points."""
-dist(p1, p2) = sqrt((p1[1]-p2[1])^2 + (p1[2]-p2[2])^2 + (p1[3]-p2[3])^2)
+dist(p1, p2) = sqrt((p1[1] - p2[1])^2 + (p1[2] - p2[2])^2 + (p1[3] - p2[3])^2)
 
 """
     ws_draw(R, a; rmax = R + 10a) -> (x, y, z)
@@ -67,12 +67,13 @@ then pick an isotropic direction (cos θ ~ U(−1, 1), φ ~ U(0, 2π)).
 """
 function ws_draw(R, a; rmax = R + 10a)
     while true
-        r = rmax*rand()
-        if rand() < (r/rmax)^2 / (1 + exp((r - R)/a))
-            cθ = 2rand() - 1; sθ = sqrt(1 - cθ^2); φ = 2π*rand()
-            return (r*sθ*cos(φ), r*sθ*sin(φ), r*cθ)
+        r = rmax * rand()
+        if rand() < (r / rmax)^2 / (1 + exp((r - R) / a))
+            cθ = 2rand() - 1; sθ = sqrt(1 - cθ^2); φ = 2π * rand()
+            return (r * sθ * cos(φ), r * sθ * sin(φ), r * cθ)
         end
     end
+    return
 end
 
 """
@@ -83,8 +84,8 @@ distribution (radius R_p for protons, R_n for neutrons, diffuseness a) and redra
 from every nucleon already placed (hard core). The nucleus is then recentered on its center of mass.
 """
 function spatial_construction(nucleon_type, R_p, R_n, a, d_min)
-    positions = Vector{NTuple{3,Float64}}(undef, length(nucleon_type))
-    placed = NTuple{3,Float64}[]
+    positions = Vector{NTuple{3, Float64}}(undef, length(nucleon_type))
+    placed = NTuple{3, Float64}[]
     sizehint!(placed, length(nucleon_type))
     for t in randperm(length(nucleon_type))
         R = nucleon_type[t] == :p ? R_p : R_n
@@ -123,7 +124,7 @@ x-dependent parton placement width (Gribov diffusion, Regge slope α'_g):
     w(x) = sqrt(w0² + 2α'_g ln(x0/x))   for x < x0,
     w(x) = w0                           for x ≥ x0.
 """
-w_of_x(x; w0, αp = ALPHAP_G, x0 = X0_W) = x < x0 ? sqrt(w0^2 + 2αp*log(x0/x)) : w0
+w_of_x(x; w0, αp = ALPHAP_G, x0 = X0_W) = x < x0 ? sqrt(w0^2 + 2αp * log(x0 / x)) : w0
 
 """
     diffusion_term(xs; αp = ALPHAP_G, x0 = X0_W)
@@ -131,7 +132,7 @@ w_of_x(x; w0, αp = ALPHAP_G, x0 = X0_W) = x < x0 ? sqrt(w0^2 + 2αp*log(x0/x)) 
 Momentum-weighted diffusion term D = 2α'_g ⟨max[ln(x0/x), 0]⟩_x over the sampled fractions `xs`,
 with ⟨g⟩_x = Σ_i x_i g(x_i) / Σ_i x_i.
 """
-diffusion_term(xs; αp = ALPHAP_G, x0 = X0_W) = 2αp * sum(x*max(log(x0/x), 0) for x in xs) / sum(xs)
+diffusion_term(xs; αp = ALPHAP_G, x0 = X0_W) = 2αp * sum(x * max(log(x0 / x), 0) for x in xs) / sum(xs)
 
 """
     solve_w0(w, ν, D)
@@ -171,7 +172,7 @@ function distribute_partons(nucleus_mom, nucleus_flavs, positions, wfun)
             wk = wfun isa Function ? wfun(xk) : wfun
             delta = wk * sqrt(-2 * log(1 - rand()))
             phi = 2π * rand()
-            push!(parton_pos, (x_n + delta*cos(phi), y_n + delta*sin(phi), xk, nucleus_flavs[t][k]))
+            push!(parton_pos, (x_n + delta * cos(phi), y_n + delta * sin(phi), xk, nucleus_flavs[t][k]))
         end
     end
     return parton_pos
@@ -181,9 +182,9 @@ end
 # =============================================================================
 #  BASELINE w0  (w = 0.4 fm, ν = 0.15 fm, x0 = 0.01)
 # =============================================================================
-xs_A   = nothing     # 10⁴ nPDF nucleons      — set by TrentoSea.init!()
+xs_A = nothing     # 10⁴ nPDF nucleons      — set by TrentoSea.init!()
 D_DIFF = nothing     # fm²                    — set by TrentoSea.init!()
-W0_X   = nothing     # ≈ 0.37 fm              — set by TrentoSea.init!()
+W0_X = nothing     # ≈ 0.37 fm              — set by TrentoSea.init!()
 
 """    wx(x)  — baseline placement width w(x) with w0 = W0_X."""
 wx(x) = w_of_x(x; w0 = W0_X)
