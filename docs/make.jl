@@ -16,6 +16,10 @@ makedocs(
         "Quickstart" => "quickstart.md",
         "Examples" => "examples.md",
         "Background" => "background.md",
+        "T_RENTo-Sea" => [
+            "Overview and tutorial" => "trento_sea.md",
+            "PDF and nPDF sets" => "trento_sea_pdfs.md",
+        ],
         "API" => "api.md",
     ],
     doctest = false,
