@@ -29,6 +29,7 @@ include("participants_distribution_refactor.jl")
 include("Nucleus_definition.jl")
 include("utils.jl")
 include("Tabulated_Event.jl")
+include("TrentoSea/TrentoSea.jl")      # T_RENTo-Sea, parton-level submodule
 
 
 """
@@ -86,6 +87,8 @@ export impactParameter, multiplicity, center_of_mass, centralities_selection_eve
 export InverseFunction
 
 export Uranium, Lead, Gold, Copper, Xenon, Oxygen, Neon
+
+export TrentoSea
 
 export generate_bg, generate_tw_pt_fct_entropy, generate_bg_twpt_fct, change_norm, generate_bg_twpt_fct_save, generate_ncoll, generate_bg_ncoll, generate_bg_ncoll_save
 
