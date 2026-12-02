@@ -209,6 +209,47 @@ using Test
 
     end
 
+    @testset "TrentoSea (no PDF data needed)" begin
+        TS = MonteCarloGlauber.TrentoSea
+
+        # clear error before init!
+        @test_throws ErrorException TS.build_nucleon(nothing)
+
+        # isospin flip p -> n
+        @test TS.isospin_flip([:u, :d, :ubar, :dbar, :g, :s]) == [:d, :u, :dbar, :ubar, :g, :s]
+
+        # placement width w(x)
+        @test TS.w_of_x(0.1; w0 = 0.37) == 0.37
+        @test TS.w_of_x(1.0e-4; w0 = 0.37) ≈ sqrt(0.37^2 + 2 * TS.ALPHAP_G * log(TS.X0_W / 1.0e-4))
+
+        # damped cross sections: finite, positive, suppressed at small ŝ
+        for (fi, fj) in ((0, 0), (0, 2), (2, -2), (2, 2), (2, 1))
+            σ = TS.sigma_eff(fi, fj, 1.0e-2, 1.0e-2, TS.s, 4, TS.s0_cal)
+            @test isfinite(σ) && σ > 0
+        end
+        @test TS.sigma_eff(0, 0, 1.0e-6, 1.0e-6, TS.s, 4, TS.s0_cal) < TS.sigma_eff(0, 0, 1.0e-2, 1.0e-2, TS.s, 4, TS.s0_cal)
+
+        # generalized mean
+        TA = [1.0 4.0]; TB = [4.0 0.0]
+        @test TS.reduced_thickness(TA, TB, 0) ≈ [2.0 0.0]
+        @test TS.reduced_thickness(TA, TB, 1) ≈ [2.5 2.0]
+        @test TS.reduced_thickness(TA, TB, -1) ≈ [1.6 0.0]
+
+        # one parton of weight 1 deposits ∫T d²r = 1, round profile has ε2 ≈ 0
+        T = TS.add_thickness!(zeros(length(TS.X), length(TS.Y)), TS.X, TS.Y, [(0.0, 0.0, 1.0, :g)], TS.nu)
+        @test sum(T) * step(TS.X) * step(TS.Y) ≈ 1 atol = 1.0e-3
+        @test TS.grid_ecc(T, TS.XV, TS.YV)[1][1] < 1.0e-3
+
+        # Pb-208 nucleon positions, recentered
+        pos = TS.fixed_nucleus()
+        @test length(pos) == 208
+        @test all(abs(sum(p[k] for p in pos)) < 1.0e-8 for k in 1:3)
+
+        # nucleon-level comparison model runs without PDFs
+        ev = TS.event_nucleon_level(0.0)
+        @test ev.N_coll > 0
+    end
+
     @testset "Generate Background and ncoll" begin
 
         bins = [10, 20]
